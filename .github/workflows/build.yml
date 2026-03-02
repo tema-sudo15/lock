@@ -1,0 +1,52 @@
+# .github/workflows/build.yml
+name: Build Windows Locker Executable
+
+# Триггеры запуска: при пуше в любую ветку, кроме триггера на сам файл конфигурации
+on:
+  push:
+    branches:
+      - '**'        # Любая ветка
+    paths-ignore:
+      - '.github/workflows/**' # Не запускать при изменении самого workflow
+
+  # Возможность ручного запуска из интерфейса GitHub
+  workflow_dispatch:
+
+jobs:
+  build:
+    # Запуск на виртуальной машине с Windows Server (с предустановленными инструментами)
+    runs-on: windows-latest
+
+    steps:
+      # Шаг 1: Загрузка (checkout) кода из репозитория в среду сборки
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      # Шаг 2: Настройка окружения разработки Microsoft C++
+      # Используем официальный action для установки необходимых компонентов MSVC
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      # Шаг 3: Компиляция исходного кода с использованием MSVC компилятора (cl.exe)
+      - name: Compile the code with MSVC
+        shell: cmd
+        # Вызов 'Developer Command Prompt' окружения и компиляция
+        # Команда: cl /EHsc /Fe:Locker.exe WindowsLocker_v1.cpp user32.lib gdi32.lib
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+          cl /EHsc /Fe:Locker.exe WindowsLocker_v1.cpp user32.lib gdi32.lib
+        # Пояснение: 
+        # /EHsc   - включает стандартную обработку исключений C++.
+        # /Fe:Locker.exe - указывает имя выходного исполняемого файла.
+        # user32.lib, gdi32.lib - библиотеки, необходимые для WinAPI функций.
+
+      # Шаг 4: Загрузка полученного исполняемого файла как артефакта сборки
+      - name: Upload build artifact (Locker.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          # Имя архива с артефактом
+          name: WindowsLocker-Binary
+          # Путь к файлу(ам), которые необходимо сохранить
+          path: Locker.exe
+          # Срок хранения артефакта (в днях)
+          retention-days: 7
